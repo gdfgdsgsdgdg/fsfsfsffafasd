@@ -1,0 +1,87 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows-x64:
+    name: Windows EXE (x64, Win7+)
+    runs-on: windows-2019
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies via vcpkg (static, x64)
+        run: |
+          vcpkg install openssl:x64-windows-static libsodium:x64-windows-static
+          echo "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
+
+      - name: Set up MSVC (x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile vault.exe (x64)
+        run: |
+          $VCPKG = $env:VCPKG_INSTALLATION_ROOT
+          cl.exe /std:c++17 /O2 /EHsc /MT `
+            /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 `
+            /I"$VCPKG\installed\x64-windows-static\include" `
+            vault.cpp `
+            /Fe:vault_x64.exe `
+            /link `
+            /SUBSYSTEM:CONSOLE,6.01 `
+            /LIBPATH:"$VCPKG\installed\x64-windows-static\lib" `
+            libssl.lib libcrypto.lib libsodium.lib `
+            user32.lib advapi32.lib ws2_32.lib crypt32.lib
+
+      - name: Upload x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vault-windows-x64
+          path: vault_x64.exe
+          retention-days: 30
+
+  build-windows-x86:
+    name: Windows EXE (x86, Win7+)
+    runs-on: windows-2019
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies via vcpkg (static, x86)
+        run: |
+          vcpkg install openssl:x86-windows-static libsodium:x86-windows-static
+          echo "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
+
+      - name: Set up MSVC (x86)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Compile vault.exe (x86)
+        run: |
+          $VCPKG = $env:VCPKG_INSTALLATION_ROOT
+          cl.exe /std:c++17 /O2 /EHsc /MT `
+            /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 `
+            /I"$VCPKG\installed\x86-windows-static\include" `
+            vault.cpp `
+            /Fe:vault_x86.exe `
+            /link `
+            /SUBSYSTEM:CONSOLE,6.01 `
+            /LIBPATH:"$VCPKG\installed\x86-windows-static\lib" `
+            libssl.lib libcrypto.lib libsodium.lib `
+            user32.lib advapi32.lib ws2_32.lib crypt32.lib
+
+      - name: Upload x86 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vault-windows-x86
+          path: vault_x86.exe
+          retention-days: 30
